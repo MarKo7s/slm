@@ -4,6 +4,14 @@ All notable changes to slm are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.0] - 2026-11-19
+
+### Changed
+
+- ModMux center JSON lives under `%PROGRAMDATA%\LAB\hardware\SLM\config\`, driven by package `config/appSettings.json`.
+- Omitting `path` on `LCOS` load uses `last_loaded_config` from the ProgramData settings copy. Load / save update that pointer; Save writes the open file (or that default).
+- Device specs (`slm_specs.json`), Meadowlark widget settings, and LUT files stay in the package `config/` folder.
+
 ## [0.4.0] - 2026-10-28
 
 ### Added

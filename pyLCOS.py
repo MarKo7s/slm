@@ -9,6 +9,7 @@ import numpy as np
 import numexpr as ne
 
 
+from .config import modmux_config_default_path, set_last_loaded_config
 from .hdmi.fullscreenqt import FullscreenWindow
 from .utilities.read_specs import load_slm_specs
 from .utilities.displays import find_display, display_discovery
@@ -17,11 +18,6 @@ from .maksSpecs import ModMuxMask
 MODMUX_SCHEMA = "slm.modmux"
 MODMUX_VERSION = 1
 _PATH_UNSET = object()
-
-
-def modmux_config_default_path():
-    """Default ModMux center file inside the package config folder."""
-    return Path(__file__).resolve().parent / "config" / "modmux_config.json"
 
 
 def _preamble(saved_at):
@@ -95,7 +91,8 @@ class LCOS(FullscreenWindow):
             **kwargs: 
                 zernike_H (array), zernike_V (array), pattern_H (array), pattern_V(array), HmaskCenter ([x,y]), VmaskCenter([x,y]), 
                 polselect('H', 'V' or 'HV'), zernikesEnabled (0 or 1), patternEnabled (0 or 1),
-                path (str | None): ModMux center JSON. Omitted loads config/modmux_config.json.
+                path (str | None): ModMux center JSON. Omitted loads the last-loaded
+                    ProgramData file (falling back to config/modmux_config.json).
                     None keeps the geometric or kwargs centers. Any other path loads that file only.
         """
 
@@ -397,9 +394,9 @@ class LCOS(FullscreenWindow):
         self.config_saved_at = None
 
         
-    #Takes new patterns in case you only want to update new patterns on top zernikes attenuation etc etc. Otherwise it will take self parameters and build the mask
-    def setmask(self, Hpattern = 0 , Vpattern = 0, pol= None ):
-        """Functio to call when you want to update the masks and display them on the LCOS
+    #!Typical function to set new masks keeping the rest as it is. It allow to turn on/off H and V
+    def setmask(self, Hpattern: np.ndarray | None = None , Vpattern: np.ndarray | None = None, pol: str = None ):
+        """Function to call when you want to update the masks and display them on the LCOS
 
         Args:
             Hpattern (int): H pattern
@@ -409,9 +406,13 @@ class LCOS(FullscreenWindow):
 
         t1 = time.time()
 
-        if Hpattern != 0:
+        if pol == "":
+            self.LCOS_Clean()
+            return
+
+        if Hpattern is not None:
            self.ModMuxMask.H.pattern = Hpattern
-        if Vpattern != 0:
+        if Vpattern is not None:
             self.ModMuxMask.V.pattern = Vpattern
         if pol != None:
             self.ModMuxMask.pol = pol
@@ -421,6 +422,20 @@ class LCOS(FullscreenWindow):
         self._display_masks() #Display the masks on the LCOS
         etime = time.time() - t1
         self.refreshfreq = 1/etime
+
+    #! Typical function we you want to perform some complex beamshapiung once you know the masks and the attenuation.
+    def DisplayBeamShapingMasks(self, maskH, maskV, attDB, attPol):
+        """ Typical routine when perform beamshaping. It sets the patterns and the attenuation and displays the masks on the LCOS."""
+        self.ModMuxMask.H.pattern = maskH
+        self.ModMuxMask.V.pattern = maskV
+        self.ModMuxMask.H.pattern_enabled = True
+        self.ModMuxMask.V.pattern_enabled = True
+        self.resetAttenuation()
+        ch = self.ModMuxMask.H if attPol == "H" else self.ModMuxMask.V
+        ch.att_enabled = True
+        ch.att_weight = attDB
+        self.setmask(pol = 'HV')
+
 
     #To write into the LCOS
     def LCOS_Display(self, arr_data, ch = None):
@@ -472,9 +487,13 @@ class LCOS(FullscreenWindow):
         self.ch = channel
 
     def save(self, path=None):
-        """Write caller centers to JSON. Omitted path uses config/modmux_config.json."""
+        """Write caller centers to JSON.
+
+        Omitted path writes the currently loaded file, or the last-loaded
+        ProgramData path when nothing is open yet.
+        """
         if path is None:
-            path = modmux_config_default_path()
+            path = self.config_path or modmux_config_default_path()
         path = Path(path)
         when = datetime.now().astimezone().replace(microsecond=0)
         saved_at = when.isoformat(timespec="seconds")
@@ -487,8 +506,10 @@ class LCOS(FullscreenWindow):
             },
         }
         _save_modmux_json(path, data)
-        self.config_path = str(path.resolve())
+        resolved = path.resolve()
+        self.config_path = str(resolved)
         self.config_saved_at = saved_at
+        set_last_loaded_config(resolved)
         return self
 
     def load(self, path=None, display=True):
@@ -499,10 +520,12 @@ class LCOS(FullscreenWindow):
         data = _load_modmux_json(path)
         centers = _validate_modmux_config(data)
         self.setCenters(centers["H"], centers["V"], display=display)
-        self.config_path = str(path.resolve())
+        resolved = path.resolve()
+        self.config_path = str(resolved)
         preamble = data.get("preamble")
         saved_at = preamble.get("saved_at") if isinstance(preamble, dict) else None
         self.config_saved_at = saved_at or None
+        set_last_loaded_config(resolved)
         return self
 
     def restore(self): #Restore from saved settings

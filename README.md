@@ -128,7 +128,7 @@ slm = LCOS(
 
 Both `HmaskCenter` and `VmaskCenter` must be provided together to override defaults at init.
 
-`path` selects the center file. Omitted, `LCOS` loads `config/modmux_config.json` when that file exists. `path=None` keeps the geometric or kwargs centers and does not read a file.
+`path` selects the center file. Omitted, `LCOS` loads the last-loaded ProgramData ModMux config (from `config/appSettings.json`, falling back to `config/modmux_config.json`). `path=None` keeps the geometric or kwargs centers and does not read a file.
 
 ---
 
@@ -259,10 +259,10 @@ Display coordinates after correction (read-only): `slm.ModMuxMask.Hcenter`, `slm
 
 ### `save(path=None)` and `load(path=None, display=True)`
 
-Write and read the caller centers. The file starts with a preamble (`schema`, `version`, `saved_at`) and stores H and V as `[x, y]`. An omitted path uses `config/modmux_config.json`. `load` passes those centers through `setCenters`.
+Write and read the caller centers. The file starts with a preamble (`schema`, `version`, `saved_at`) and stores H and V as `[x, y]`. Files live under `%PROGRAMDATA%\LAB\hardware\SLM\config\`. An omitted path writes / loads the open file or `last_loaded_config`. `load` passes those centers through `setCenters`.
 
 ```python
-slm.save()                    # config/modmux_config.json
+slm.save()                    # open / last-loaded ProgramData file
 slm.save("centers.json")
 slm.load("centers.json")
 ```
@@ -489,8 +489,9 @@ finally:
 | `pyLCOS.py` | `LCOS` driver — display, composition, pipeline |
 | `maksSpecs.py` | `ModMuxMask`, `HologramMask`, `Aperture` |
 | `hdmi/fullscreenqt.py` | Qt fullscreen display base class |
+| `config/appSettings.json` | ProgramData library root + last-loaded ModMux config pointer |
 | `config/slm_specs.json` | Named SLM resolutions for auto-detection |
-| `config/modmux_config.json` | Default saved H/V centers |
+| `%PROGRAMDATA%\LAB\hardware\SLM\config\modmux_config.json` | Default saved H/V centers |
 | `utilities/displays.py` | Monitor discovery |
 | `ui/ModMux/` | `ModMuxWidget` — MODMUX control panel |
 | `ui/simpleholography/pistoning/` | `PistoningWidget` — quadrant and circular pistoning |

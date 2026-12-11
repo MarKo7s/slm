@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QTimer
 
-from ...pyLCOS import modmux_config_default_path
+from ...config import library_dir, modmux_config_default_path
 from ..utilities.saveWidget import SaveLoad
 from .centers_panel import display_center_to_user
 from .channel_panel import ChannelPanel
@@ -254,7 +254,12 @@ class ModMuxWidget(QWidget):
         self.refresh_gui_state()
 
     def _config_dialog_start(self) -> str:
-        return self.slm.config_path or str(modmux_config_default_path())
+        if self.slm.config_path:
+            return self.slm.config_path
+        default = modmux_config_default_path()
+        if default.is_file():
+            return str(default)
+        return str(library_dir())
 
     def _browse_config(self) -> None:
         path, _ = QFileDialog.getOpenFileName(

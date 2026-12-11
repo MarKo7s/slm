@@ -1,6 +1,6 @@
 [project]
 name = "slm"
-version = "0.4.0"
+version = "0.5.0"
 description = "MODMUX dual-polarization LCOS SLM driver, Meadowlark SDK helpers, and Qt control widgets"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -36,6 +36,7 @@ build-backend = "setuptools.build_meta"
 package-dir = {"slm" = "."}
 packages = [
   "slm",
+  "slm.config",
   "slm.hdmi",
   "slm.meadowlark",
   "slm.utilities",
@@ -49,6 +50,8 @@ packages = [
 
 [tool.setuptools.package-data]
 slm = [
-  "config/*.json",
+  "config/appSettings.json",
+  "config/slm_specs.json",
+  "config/meadowlark_widget.json",
   "config/LUT Files/meadowlark/*",
 ]
